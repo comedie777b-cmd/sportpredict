@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SportPredict</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: narrow single column app shell, sticky top bar, tab bar. Palette: chalk + pitch teal + Orange Money orange. */
+:root{--bg:#f5f4ef;--card:#ffffff;--fg:#17211f;--muted:#66726f;--line:#dedcd3;--accent:#0b6b5c;--accent-fg:#fff;--orange:#e8660c;--win:#177a3e;--loss:#b3261e;--warn:#9a6700;--soft:#e8efec}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1715;--card:#17211f;--fg:#ecf1ef;--muted:#93a29e;--line:#2a3835;--accent:#3fb8a2;--accent-fg:#06201b;--orange:#ff8a3d;--win:#4cc27a;--loss:#ff7b72;--warn:#e3b341;--soft:#1e2c29}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 Inter,system-ui,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:760px;margin:0 auto;padding-block:0 90px}
+h1,h2,h3{font-family:'Barlow Condensed',Inter,sans-serif;letter-spacing:.2px;margin:0;text-wrap:balance}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px;position:sticky;top:0;background:var(--bg);z-index:5}
+.logo{font:700 26px 'Barlow Condensed';letter-spacing:.5px}.logo b{color:var(--accent)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button,.btn{font:600 14px Inter;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;padding:9px 14px;cursor:pointer;text-decoration:none;display:inline-block}
+button.primary,.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+button.orange{background:var(--orange);border-color:var(--orange);color:#fff}
+button.small{padding:5px 9px;font-size:12.5px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input,select,textarea{font:inherit;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
+label{display:block;font-size:12.5px;color:var(--muted);margin:12px 0 4px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
+.muted{color:var(--muted)}.small{font-size:13px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px);z-index:6}
+nav.tabs button{flex:1;max-width:190px;border:0;border-radius:0;background:none;padding:14px 4px;color:var(--muted)}
+nav.tabs button.on{color:var(--accent);box-shadow:inset 0 2px 0 var(--accent)}
+.pill{display:inline-block;font:600 11.5px Inter;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--accent);text-transform:uppercase;letter-spacing:.05em}
+.pill.prem{background:var(--orange);color:#fff}.pill.win{background:var(--win);color:#fff}.pill.loss{background:var(--loss);color:#fff}.pill.void,.pill.pending{background:var(--line);color:var(--muted)}
+.pick{border-left:4px solid var(--accent)}.pick.locked{border-left-color:var(--orange)}
+.match{font:700 22px 'Barlow Condensed'}
+.big{font:700 44px/1 'Barlow Condensed';font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{background:var(--soft);border-radius:10px;padding:12px}.stat .big{display:block}
+.bar{height:6px;background:var(--line);border-radius:9px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--accent)}
+.plan{cursor:pointer}.plan.sel{outline:2px solid var(--accent)}
+.err{color:var(--loss);font-weight:600;margin-top:8px}.ok{color:var(--win);font-weight:600;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.scroll{overflow-x:auto}
+.disc{font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px;margin-top:20px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="logo">Sport<b>Predict</b></div>
+  <div class="row"><button class="small" id="lang">FR</button><button class="small" id="authBtn"></button></div>
+</header>
+<main id="view"></main>
+<p class="disc" data-t="disclaimer"></p>
+</div>
+<nav class="tabs" id="tabs"></nav>
+
+<script>
+const T = {
+ en:{tips:'Tips',record:'Record',upgrade:'Premium',account:'Account',admin:'Admin',signin:'Sign in',signout:'Sign out',signup:'Create account',
+ name:'Full name',phone:'Phone number',password:'Password',have:'Already have an account?',nothave:'New here?',
+ trialLeft:'Free trial: {d} day(s) left',premiumUntil:'Premium active until {d}',expired:'Trial ended. Upgrade to see all tips.',
+ noTips:'No tips published yet.',locked:'Premium tip. Upgrade to unlock.',pick:'Pick',odds:'Odds',conf:'Confidence',free:'Free',premium:'Premium',
+ pending:'Pending',win:'Win',loss:'Loss',void:'Void',
+ recTitle:'Verified track record',recSub:'Every settled tip counts, wins and losses. Nothing is hidden or edited.',settled:'Settled',wins:'Wins',losses:'Losses',rate:'Win rate',noRate:'Not enough settled tips yet.',
+ plans:'Choose a plan',payHow:'How to pay',step1:'Send the exact amount with {m} to {n}.',step2:'Copy the transaction ID from the confirmation SMS.',step3:'Enter it below, then confirm on WhatsApp. We unlock Premium after checking the payment.',
+ method:'Payment method',txid:'Transaction ID',payer:'Number you paid from',submit:'I have paid, send request',wa:'Open WhatsApp to confirm',sent:'Request sent. Send the WhatsApp message so we can confirm faster.',
+ myReq:'My payment requests',approved:'Approved',rejected:'Rejected',mustLogin:'Sign in or create an account first.',
+ disclaimer:'Predictions are opinions, not guarantees. Betting involves risk of loss, is for adults only (18+), and may be restricted where you live. Never stake money you cannot afford to lose.',
+ post:'Publish a tip',sport:'Sport',league:'League',match:'Match (A vs B)',pickF:'Pick',kick:'Kick-off',note:'Short reasoning',tier:'Visible to',publish:'Publish',
+ reqs:'Payment requests',approve:'Approve',reject:'Reject',tipsAdm:'Tips',members:'Members',grant:'Grant Premium manually',days:'Days',grantBtn:'Grant',del:'Delete',
+ adminPw:'Admin password',adminIn:'Admin sign in',settle:'Result'},
+ fr:{tips:'Pronos',record:'Bilan',upgrade:'Premium',account:'Compte',admin:'Admin',signin:'Connexion',signout:'Déconnexion',signup:'Créer un compte',
+ name:'Nom complet',phone:'Numéro de téléphone',password:'Mot de passe',have:'Déjà un compte ?',nothave:'Nouveau ?',
+ trialLeft:'Essai gratuit : {d} jour(s) restant(s)',premiumUntil:'Premium actif jusqu’au {d}',expired:'Essai terminé. Passez Premium pour voir tous les pronos.',
+ noTips:'Aucun prono publié pour le moment.',locked:'Prono Premium. Passez Premium pour le débloquer.',pick:'Pari',odds:'Cote',conf:'Confiance',free:'Gratuit',premium:'Premium',
+ pending:'En attente',win:'Gagné',loss:'Perdu',void:'Annulé',
+ recTitle:'Bilan vérifié',recSub:'Chaque prono terminé compte, gagné ou perdu. Rien n’est caché ni modifié.',settled:'Terminés',wins:'Gagnés',losses:'Perdus',rate:'Taux de réussite',noRate:'Pas encore assez de pronos terminés.',
+ plans:'Choisissez une offre',payHow:'Comment payer',step1:'Envoyez le montant exact par {m} au {n}.',step2:'Copiez l’ID de transaction du SMS de confirmation.',step3:'Saisissez-le ci-dessous puis confirmez sur WhatsApp. Nous débloquons le Premium après vérification du paiement.',
+ method:'Moyen de paiement',txid:'ID de transaction',payer:'Numéro depuis lequel vous avez payé',submit:'J’ai payé, envoyer la demande',wa:'Ouvrir WhatsApp pour confirmer',sent:'Demande envoyée. Envoyez aussi le message WhatsApp pour aller plus vite.',
+ myReq:'Mes demandes de paiement',approved:'Validée',rejected:'Refusée',mustLogin:'Connectez-vous ou créez un compte d’abord.',
+ disclaimer:'Les pronostics sont des avis, pas des garanties. Les paris comportent un risque de perte, sont réservés aux adultes (18+) et peuvent être restreints là où vous vivez. Ne misez jamais de l’argent que vous ne pouvez pas perdre.',
+ post:'Publier un prono',sport:'Sport',league:'Compétition',match:'Match (A vs B)',pickF:'Pari',kick:'Coup d’envoi',note:'Court argumentaire',tier:'Visible pour',publish:'Publier',
+ reqs:'Demandes de paiement',approve:'Valider',reject:'Refuser',tipsAdm:'Pronos',members:'Membres',grant:'Accorder Premium manuellement',days:'Jours',grantBtn:'Accorder',del:'Supprimer',
+ adminPw:'Mot de passe admin',adminIn:'Connexion admin',settle:'Résultat'}
+};
+let lang = localStorage.getItem('lang') || (navigator.language||'').startsWith('fr') ? 'fr' : 'en';
+if (localStorage.getItem('lang')) lang = localStorage.getItem('lang');
+const t = (k, v={}) => (T[lang][k]||k).replace(/\{(\w+)\}/g,(_,x)=>v[x]);
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = s => document.querySelector(s);
+const api = async (p, body) => {
+  const r = await fetch('/api/'+p, body!==undefined?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+  const j = await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'Error'); return j;
+};
+const fmtDate = ms => new Date(ms).toLocaleString(lang==='fr'?'fr-FR':'en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+const fmtDay = ms => new Date(ms).toLocaleDateString(lang==='fr'?'fr-FR':'en-GB',{day:'2-digit',month:'short',year:'numeric'});
+const money = n => n.toLocaleString('fr-FR')+' '+S.cfg.currency;
+
+const S = {tab:'tips', user:null, admin:false, cfg:null, plan:'monthly', method:'wave', authMode:'signin'};
+
+async function boot(){
+  S.cfg = await api('config');
+  const me = await api('me'); S.user = me.user; S.admin = me.admin;
+  if (location.hash==='#admin') S.tab='admin';
+  render();
+}
+function statusLine(){
+  const u=S.user; if(!u) return '';
+  if(u.status==='premium') return `<span class="pill prem">${t('premium')}</span> <span class="small muted">${t('premiumUntil',{d:fmtDay(u.premiumUntil)})}</span>`;
+  if(u.status==='trial') return `<span class="pill">Trial</span> <span class="small muted">${t('trialLeft',{d:Math.max(1,Math.ceil((u.trialEnds-Date.now())/86400000))})}</span>`;
+  return `<span class="small" style="color:var(--loss);font-weight:600">${t('expired')}</span>`;
+}
+function render(){
+  document.documentElement.lang=lang;
+  $('#lang').textContent = lang==='en'?'FR':'EN';
+  $('#authBtn').textContent = S.user? t('signout') : t('signin');
+  $('.disc').textContent = t('disclaimer');
+  const tabs=[['tips',t('tips')],['record',t('record')],['upgrade',t('upgrade')],['account',t('account')]];
+  if(S.admin||S.tab==='admin') tabs.push(['admin',t('admin')]);
+  $('#tabs').innerHTML = tabs.map(([k,l])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('');
+  ({tips:viewTips,record:viewRecord,upgrade:viewUpgrade,account:viewAccount,admin:viewAdmin})[S.tab]();
+}
+
+async function viewTips(){
+  const v=$('#view'); v.innerHTML = `<div class="card">${S.user? statusLine() : `<b>${t('mustLogin')}</b>`}</div><div id="list"></div>`;
+  const {predictions}=await api('predictions');
+  $('#list').innerHTML = predictions.length? predictions.map(p=>`
+   <div class="card pick ${p.locked?'locked':''}">
+     <div class="row" style="justify-content:space-between"><span class="small muted">${esc(p.sport)} · ${esc(p.league)} · ${fmtDate(p.kickoff)}</span>
+     <span class="row"><span class="pill ${p.tier==='premium'?'prem':''}">${t(p.tier)}</span><span class="pill ${p.result}">${t(p.result)}</span></span></div>
+     <div class="match">${esc(p.match)}</div>
+     ${p.locked&&!p.pick? `<p class="muted" style="margin:6px 0 10px">🔒 ${t('locked')}</p><button class="orange small" data-tab="upgrade">${t('upgrade')}</button>` :
+     `<div style="margin-top:6px"><b>${t('pick')}:</b> ${esc(p.pick)} ${p.odds?` · <b>${t('odds')}:</b> ${p.odds}`:''}</div>
+      ${p.confidence?`<div class="small muted">${t('conf')}: ${p.confidence}%</div><div class="bar"><i style="width:${p.confidence}%"></i></div>`:''}
+      ${p.note?`<p class="small muted" style="margin:8px 0 0">${esc(p.note)}</p>`:''}`}
+   </div>`).join('') : `<div class="card muted">${t('noTips')}</div>`;
+}
+
+async function viewRecord(){
+  const s=await api('stats');
+  $('#view').innerHTML=`<div class="card"><h2>${t('recTitle')}</h2><p class="muted small">${t('recSub')}</p>
+   <div class="grid"><div class="stat"><span class="big">${s.settled}</span>${t('settled')}</div><div class="stat"><span class="big" style="color:var(--win)">${s.wins}</span>${t('wins')}</div><div class="stat"><span class="big" style="color:var(--loss)">${s.losses}</span>${t('losses')}</div><div class="stat"><span class="big">${s.rate===null?'–':s.rate+'%'}</span>${t('rate')}</div></div>
+   ${s.rate===null?`<p class="muted small">${t('noRate')}</p>`:''}</div>`;
+}
+
+async function viewUpgrade(){
+  const c=S.cfg, v=$('#view');
+  const plans=Object.entries(c.plans).map(([k,p])=>`<div class="card plan ${S.plan===k?'sel':''}" data-plan="${k}"><div class="row" style="justify-content:space-between"><h3>${esc(p.label)}</h3><b>${money(p.price)}</b></div></div>`).join('');
+  const num=c.payNumbers[S.method];
+  const mname=S.method==='wave'?'Wave':'Orange Money';
+  v.innerHTML=`<h2 style="margin:6px 0 10px">${t('plans')}</h2>${plans}
+  <div class="card"><h3>${t('payHow')}</h3>
+    <label>${t('method')}</label>
+    <div class="row"><button class="${S.method==='wave'?'primary':''}" data-method="wave">Wave</button><button class="${S.method==='orange'?'orange':''}" data-method="orange">Orange Money</button></div>
+    <ol class="small" style="padding-left:18px"><li>${t('step1',{m:mname,n:'<b>'+esc(num)+'</b>'})} <b>${money(c.plans[S.plan].price)}</b></li><li>${t('step2')}</li><li>${t('step3')}</li></ol>
+    ${S.user?`<label>${t('txid')}</label><input id="tx" autocomplete="off"><label>${t('payer')}</label><input id="payer" inputmode="tel" value="${esc(S.user.phone)}">
+    <div class="row" style="margin-top:14px"><button class="primary" id="sendReq">${t('submit')}</button></div><div id="msg"></div>`:`<p class="err">${t('mustLogin')}</p><button class="primary" data-tab="account">${t('account')}</button>`}
+  </div><div id="myreq"></div>`;
+  if(S.user) loadMyReq();
+}
+async function loadMyReq(){
+  const {requests}=await api('my-requests');
+  if(!requests.length) return;
+  $('#myreq').innerHTML=`<div class="card"><h3>${t('myReq')}</h3>`+requests.map(r=>`<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:8px 0"><span class="small">${fmtDay(r.created)} · ${esc(S.cfg.plans[r.plan]?.label)} · ${esc(r.txRef)}</span><span class="pill ${r.status==='approved'?'win':r.status==='rejected'?'loss':'pending'}">${t(r.status)}</span></div>`).join('')+'</div>';
+}
+function waLink(r){
+  const msg=`Hello, I want to activate Premium on SportPredict.\nName: ${S.user.name}\nPhone: ${S.user.phone}\nPlan: ${S.cfg.plans[r.plan].label} (${money(r.amount)})\nMethod: ${r.method==='wave'?'Wave':'Orange Money'}\nTransaction ID: ${r.txRef}`;
+  return `https://wa.me/${S.cfg.whatsapp}?text=${encodeURIComponent(msg)}`;
+}
+
+function viewAccount(){
+  const v=$('#view');
+  if(S.user){ v.innerHTML=`<div class="card"><h2>${esc(S.user.name)}</h2><p class="muted">${esc(S.user.phone)}</p><p>${statusLine()}</p><button id="logout2">${t('signout')}</button></div>`; return; }
+  const su=S.authMode==='signup';
+  v.innerHTML=`<div class="card"><h2>${su?t('signup'):t('signin')}</h2>
+   ${su?`<label>${t('name')}</label><input id="a_name" autocomplete="name">`:''}
+   <label>${t('phone')}</label><input id="a_phone" inputmode="tel" autocomplete="tel">
+   <label>${t('password')}</label><input id="a_pw" type="password" autocomplete="${su?'new-password':'current-password'}">
+   <div class="row" style="margin-top:14px"><button class="primary" id="doAuth">${su?t('signup'):t('signin')}</button><button id="swapAuth">${su?t('have'):t('nothave')} ${su?t('signin'):t('signup')}</button></div>
+   ${su?`<p class="small muted">${t('trialLeft',{d:S.cfg.trialDays})}</p>`:''}<div id="msg"></div></div>`;
+}
+
+async function viewAdmin(){
+  const v=$('#view');
+  if(!S.admin){ v.innerHTML=`<div class="card"><h2>${t('adminIn')}</h2><label>${t('adminPw')}</label><input id="adpw" type="password"><div style="margin-top:14px"><button class="primary" id="adLogin">${t('adminIn')}</button></div><div id="msg"></div></div>`; return; }
+  const [{requests},{users},{predictions}]=await Promise.all([api('admin/requests'),api('admin/users'),api('predictions')]);
+  v.innerHTML=`
+  <div class="card"><h2>${t('reqs')}</h2><div class="scroll"><table><tr><th>Date</th><th>Member</th><th>Plan</th><th>Pay</th><th></th></tr>
+  ${requests.map(r=>`<tr><td>${fmtDate(r.created)}</td><td>${esc(r.name)}<br><span class="muted">${esc(r.phone)}</span></td><td>${esc(S.cfg.plans[r.plan]?.label)}<br>${money(r.amount)}</td><td>${r.method}<br><b>${esc(r.txRef)}</b><br><span class="muted">${esc(r.payerPhone)}</span></td>
+  <td>${r.status==='pending'?`<button class="primary small" data-approve="${r.id}">${t('approve')}</button> <button class="small" data-reject="${r.id}">${t('reject')}</button>`:`<span class="pill ${r.status==='approved'?'win':'loss'}">${t(r.status)}</span>`}</td></tr>`).join('')||`<tr><td colspan="5" class="muted">–</td></tr>`}</table></div>
+  <p class="small muted">Check the money really arrived in your Wave / Orange Money app (amount + transaction ID) before approving.</p></div>
+  <div class="card"><h2>${t('post')}</h2>
+   <div class="grid"><div><label>${t('sport')}</label><input id="p_sport" value="Football"></div><div><label>${t('league')}</label><input id="p_league"></div></div>
+   <label>${t('match')}</label><input id="p_match"><label>${t('pickF')}</label><input id="p_pick">
+   <div class="grid"><div><label>${t('odds')}</label><input id="p_odds" inputmode="decimal"></div><div><label>${t('conf')} %</label><input id="p_conf" inputmode="numeric"></div><div><label>${t('kick')}</label><input id="p_kick" type="datetime-local"></div></div>
+   <label>${t('note')}</label><textarea id="p_note" rows="2"></textarea>
+   <label>${t('tier')}</label><select id="p_tier"><option value="premium">${t('premium')}</option><option value="free">${t('free')}</option></select>
+   <div style="margin-top:14px"><button class="primary" id="pubTip">${t('publish')}</button></div><div id="msg"></div></div>
+  <div class="card"><h2>${t('tipsAdm')}</h2>${predictions.map(p=>`<div style="border-top:1px solid var(--line);padding:10px 0"><b>${esc(p.match)}</b> <span class="muted small">· ${esc(p.pick||'')} · ${t(p.tier)}</span>
+   <div class="row" style="margin-top:6px"><span class="small muted">${t('settle')}:</span>${['win','loss','void','pending'].map(x=>`<button class="small ${p.result===x?'primary':''}" data-settle="${p.id}" data-res="${x}">${t(x)}</button>`).join('')}<button class="small" data-del="${p.id}">${t('del')}</button></div></div>`).join('')}</div>
+  <div class="card"><h2>${t('grant')}</h2><div class="grid"><div><label>${t('phone')}</label><input id="g_phone"></div><div><label>${t('days')}</label><input id="g_days" value="30"></div></div><div style="margin-top:14px"><button id="grantBtn">${t('grantBtn')}</button></div><div id="msg2"></div></div>
+  <div class="card"><h2>${t('members')} (${users.length})</h2><div class="scroll"><table>${users.map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(u.phone)}</td><td><span class="pill ${u.status==='premium'?'prem':''}">${u.status}</span></td></tr>`).join('')}</table></div></div>`;
+}
+
+document.addEventListener('click', async e=>{
+  const el=e.target.closest('button,.plan'); if(!el) return;
+  const d=el.dataset;
+  try{
+  if(el.id==='lang'){ lang=lang==='en'?'fr':'en'; localStorage.setItem('lang',lang); return render(); }
+  if(el.id==='authBtn'){ if(S.user){ await api('logout',{}); S.user=null; S.tab='tips'; return render(); } S.tab='account'; return render(); }
+  if(el.id==='logout2'){ await api('logout',{}); S.user=null; S.tab='tips'; return render(); }
+  if(d.tab){ S.tab=d.tab; return render(); }
+  if(d.plan){ S.plan=d.plan; return viewUpgrade(); }
+  if(d.method){ S.method=d.method; return viewUpgrade(); }
+  if(el.id==='swapAuth'){ S.authMode=S.authMode==='signup'?'signin':'signup'; return viewAccount(); }
+  if(el.id==='doAuth'){
+    const body={phone:$('#a_phone').value,password:$('#a_pw').value}; if(S.authMode==='signup') body.name=$('#a_name').value;
+    const r=await api(S.authMode==='signup'?'signup':'login',body); S.user=r.user; S.tab='tips'; return render();
+  }
+  if(el.id==='sendReq'){
+    const r=await api('upgrade',{plan:S.plan,method:S.method,txRef:$('#tx').value,payerPhone:$('#payer').value});
+    $('#msg').innerHTML=`<p class="ok">${t('sent')}</p><a class="btn orange" target="_blank" rel="noopener" href="${waLink(r.request)}">${t('wa')}</a>`; loadMyReq(); return;
+  }
+  if(el.id==='adLogin'){ await api('admin/login',{password:$('#adpw').value}); S.admin=true; return render(); }
+  if(d.approve){ await api('admin/approve',{id:d.approve}); return viewAdmin(); }
+  if(d.reject){ await api('admin/reject',{id:d.reject}); return viewAdmin(); }
+  if(d.settle){ await api('admin/settle',{id:d.settle,result:d.res}); return viewAdmin(); }
+  if(d.del){ await api('admin/delete-prediction',{id:d.del}); return viewAdmin(); }
+  if(el.id==='pubTip'){
+    await api('admin/prediction',{sport:$('#p_sport').value,league:$('#p_league').value,match:$('#p_match').value,pick:$('#p_pick').value,odds:$('#p_odds').value,confidence:$('#p_conf').value,kickoff:$('#p_kick').value,note:$('#p_note').value,tier:$('#p_tier').value}); return viewAdmin();
+  }
+  if(el.id==='grantBtn'){ await api('admin/grant',{phone:$('#g_phone').value,days:$('#g_days').value}); $('#msg2').innerHTML='<p class="ok">OK</p>'; return; }
+  }catch(err){ const m=$('#msg')||$('#msg2'); if(m) m.innerHTML=`<p class="err">${esc(err.message)}</p>`; else alert(err.message); }
+});
+boot();
+</script>
+</body>
+</html>
